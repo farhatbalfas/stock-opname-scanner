@@ -174,6 +174,8 @@
         tampilkanPesan("Mendeteksi kamera...", "");
 
         const cameras = await Html5Qrcode.getCameras();
+        console.table(cameras);
+        alert(JSON.stringify(cameras, null, 2));
 
         if (!cameras || cameras.length === 0) {
           throw new Error("Kamera tidak ditemukan.");
