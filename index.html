@@ -237,66 +237,74 @@
     }
 
     // MEMBACA DAFTAR KAMERA
-    async function perbaruiDaftarKamera() {
+   
+async function perbaruiDaftarKamera() {
+  try {
+    // Baca daftar perangkat langsung dari Chrome
+    const devices = await navigator.mediaDevices.enumerateDevices();
 
-      try {
+    daftarKamera = devices
+      .filter(device => device.kind === "videoinput")
+      .map(device => ({
+        id: device.deviceId,
+        label: device.label || "Nama kamera tidak tersedia"
+      }));
 
-        daftarKamera = await navigator.mediaDevices.enumerateDevices();
+    // Cari kamera yang sedang aktif dari video scanner
+    kameraAktifId = null;
 
-daftarKamera = daftarKamera
-  .filter(device => device.kind === "videoinput")
-  .map(device => ({
-    id: device.deviceId,
-    label: device.label
-  }));
+    const video = document.querySelector("#reader video");
 
-        const settings = scanner.getRunningTrackSettings();
+    if (video && video.srcObject) {
+      const tracks = video.srcObject.getVideoTracks();
 
-        kameraAktifId = settings.deviceId || null;
-
-        indeksKamera = daftarKamera.findIndex(
-          kamera => kamera.id === kameraAktifId
-        );
-
-        btnGanti.disabled = daftarKamera.length <= 1;
-
-        let hasil =
-          "JUMLAH KAMERA TERDETEKSI: " +
-          daftarKamera.length + "\n\n";
-
-        daftarKamera.forEach((kamera, index) => {
-
-          hasil += (index + 1) + ". " +
-            (kamera.label || "Nama tidak tersedia") + "\n";
-
-          hasil += "ID: " + kamera.id + "\n";
-
-          hasil += kamera.id === kameraAktifId
-            ? "STATUS: KAMERA AKTIF\n\n"
-            : "STATUS: TIDAK AKTIF\n\n";
-
-        });
-
-        if (daftarKamera.length === 0) {
-          hasil += "Tidak ada kamera yang terdeteksi.";
-        }
-
-        daftarKameraInfo.textContent = hasil;
-
-        return daftarKamera.length;
-
-      } catch (error) {
-
-        daftarKamera = [];
-        indeksKamera = -1;
-        btnGanti.disabled = true;
-
-        daftarKameraInfo.textContent =
-          "Gagal membaca daftar kamera: " + error.message;
-
-        return 0;
+      if (tracks.length > 0) {
+        kameraAktifId =
+          tracks[0].getSettings().deviceId || null;
       }
     }
+
+    indeksKamera = daftarKamera.findIndex(
+      kamera => kamera.id === kameraAktifId
+    );
+
+    // Jika ID aktif tidak cocok, tandai belum diketahui
+    btnGanti.disabled = daftarKamera.length <= 1;
+
+    let hasil =
+      "JUMLAH KAMERA TERDETEKSI: " +
+      daftarKamera.length + "\n\n";
+
+    daftarKamera.forEach((kamera, index) => {
+      hasil += (index + 1) + ". " + kamera.label + "\n";
+      hasil += "ID: " + kamera.id + "\n";
+
+      hasil += kamera.id === kameraAktifId
+        ? "STATUS: KAMERA AKTIF\n\n"
+        : "STATUS: TIDAK AKTIF / BELUM DIKETAHUI\n\n";
+    });
+
+    if (daftarKamera.length === 0) {
+      hasil += "Chrome tidak menampilkan perangkat kamera.";
+    }
+
+    daftarKameraInfo.textContent = hasil;
+
+    return daftarKamera.length;
+
+  } catch (error) {
+    daftarKameraInfo.textContent =
+      "Gagal membaca perangkat kamera: " +
+      error.name + " - " + error.message;
+
+    daftarKamera = [];
+    indeksKamera = -1;
+    btnGanti.disabled = true;
+
+    return 0;
+  }
+}
+
 
     // MEMBACA KEMAMPUAN KAMERA
     async function bacaKemampuanKamera() {
