@@ -241,7 +241,14 @@
 
       try {
 
-        daftarKamera = await Html5Qrcode.getCameras();
+        daftarKamera = await navigator.mediaDevices.enumerateDevices();
+
+daftarKamera = daftarKamera
+  .filter(device => device.kind === "videoinput")
+  .map(device => ({
+    id: device.deviceId,
+    label: device.label
+  }));
 
         const settings = scanner.getRunningTrackSettings();
 
