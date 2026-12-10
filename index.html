@@ -340,47 +340,52 @@
     }
 
     // Membaca daftar kamera setelah izin kamera diberikan
-    async function perbaruiDaftarKamera() {
+    
+async function perbaruiDaftarKamera() {
+  try {
+    daftarKamera = await Html5Qrcode.getCameras();
 
-      try {
+    const settings = scanner.getRunningTrackSettings();
 
-        daftarKamera = await Html5Qrcode.getCameras();
+    kameraAktifId = settings.deviceId || null;
 
-        const settings =
-          scanner.getRunningTrackSettings();
+    indeksKamera = daftarKamera.findIndex(
+      kamera => kamera.id === kameraAktifId
+    );
 
-        kameraAktifId = settings.deviceId || null;
+    btnGanti.disabled = daftarKamera.length <= 1;
 
-        indeksKamera = daftarKamera.findIndex(
-          kamera => kamera.id === kameraAktifId
-        );
+    // Tampilkan semua kamera yang dikenali Chrome
+    let hasil = "JUMLAH KAMERA TERDETEKSI: " +
+      daftarKamera.length + "\n\n";
 
-        if (indeksKamera === -1) {
+    daftarKamera.forEach((kamera, index) => {
+      hasil += (index + 1) + ". " +
+        (kamera.label || "Nama tidak tersedia") + "\n";
 
-          indeksKamera = daftarKamera.findIndex(
-            kamera => /back|rear|environment|belakang/i.test(
-              kamera.label || ""
-            )
-          );
-        }
+      hasil += "ID: " + kamera.id + "\n";
 
-        if (indeksKamera === -1 && daftarKamera.length > 0) {
-          indeksKamera = 0;
-        }
+      hasil += kamera.id === kameraAktifId
+        ? "STATUS: KAMERA AKTIF\n\n"
+        : "STATUS: TIDAK AKTIF\n\n";
+    });
 
-        btnGanti.disabled = daftarKamera.length <= 1;
+    infoKamera.textContent = hasil;
 
-        return daftarKamera.length;
+    return daftarKamera.length;
 
-      } catch (error) {
+  } catch (error) {
+    infoKamera.textContent =
+      "Gagal membaca daftar kamera: " + error.message;
 
-        daftarKamera = [];
-        indeksKamera = -1;
-        btnGanti.disabled = true;
+    daftarKamera = [];
+    indeksKamera = -1;
+    btnGanti.disabled = true;
 
-        return 0;
-      }
-    }
+    return 0;
+  }
+}
+
 
     // Callback barcode
     async function barcodeTerbaca(barcode) {
