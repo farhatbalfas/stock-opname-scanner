@@ -13,7 +13,7 @@
 
     body {
       margin: 0;
-      padding: 20px;
+      padding: 16px;
       background: #111827;
       color: white;
       font-family: Arial, sans-serif;
@@ -37,19 +37,45 @@
       border-radius: 8px;
       background: #374151;
       line-height: 1.5;
+      font-size: 14px;
     }
 
     .error { background: #991b1b !important; }
     .success { background: #166534 !important; }
 
+    .controls {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      max-width: 500px;
+      margin: 16px auto;
+    }
+
     button {
-      padding: 13px 24px;
+      padding: 13px 18px;
       border: 0;
       border-radius: 8px;
-      background: #dc2626;
+      background: #2563eb;
       color: white;
-      font-size: 16px;
+      font-size: 15px;
       cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    #btnFlash.active { background: #d97706; }
+    #btnTutup { background: #dc2626; }
+
+    .info {
+      max-width: 500px;
+      margin: 12px auto;
+      color: #d1d5db;
+      font-size: 12px;
+      line-height: 1.5;
     }
   </style>
 </head>
@@ -63,15 +89,36 @@
 
   <div id="pesan">Menyiapkan kamera...</div>
 
-  <button onclick="tutupScanner()">Tutup Kamera</button>
+  <div class="controls">
+    <button id="btnFokus" onclick="fokusUlang()" disabled>
+      Fokus Ulang
+    </button>
+
+    <button id="btnFlash" onclick="toggleFlash()" disabled>
+      Flash OFF
+    </button>
+
+    <button id="btnTutup" onclick="tutupScanner()">
+      Tutup Kamera
+    </button>
+  </div>
+
+  <div class="info">
+    Pastikan barcode terlihat jelas di layar.
+    Untuk kemasan glossy atau plastik bening,
+    coba ubah sudut HP agar pantulan cahaya tidak menutupi barcode.
+  </div>
 
   <script>
     let scanner = null;
     let sedangScan = false;
+    let flashAktif = false;
+    let kameraTerpilih = null;
 
     const pesan = document.getElementById("pesan");
+    const btnFokus = document.getElementById("btnFokus");
+    const btnFlash = document.getElementById("btnFlash");
 
-    // Membaca tujuan scan dari URL
     const params = new URLSearchParams(window.location.search);
     const purpose = params.get("purpose") || "produk";
 
@@ -88,6 +135,36 @@
       pesan.className = tipe || "";
     }
 
+    // Memilih kamera belakang dan memprioritaskan lensa utama
+    function pilihKamera(cameras) {
+      const belakang = cameras.filter(camera =>
+        /back|rear|environment|belakang/i.test(camera.label || "")
+      );
+
+      const kandidat = belakang.length ? belakang : cameras;
+
+      function nilaiKamera(camera) {
+        const label = (camera.label || "").toLowerCase();
+        let skor = 0;
+
+        if (/front|user|depan/i.test(label)) skor -= 1000;
+        if (/back|rear|environment|belakang/i.test(label)) skor += 100;
+
+        if (/main|primary|wide|standard/i.test(label)) skor += 50;
+
+        if (/ultra.?wide|ultrawide/i.test(label)) skor -= 80;
+        if (/macro|telephoto|tele|depth/i.test(label)) skor -= 70;
+
+        return skor;
+      }
+
+      kandidat.sort((a, b) =>
+        nilaiKamera(b) - nilaiKamera(a)
+      );
+
+      return kandidat[0];
+    }
+
     async function mulaiScanner() {
       try {
         if (typeof Html5Qrcode === "undefined") {
@@ -102,11 +179,7 @@
           throw new Error("Kamera tidak ditemukan.");
         }
 
-        const belakang = cameras.find(camera =>
-          /back|rear|environment|belakang/i.test(camera.label || "")
-        );
-
-        const kamera = belakang || cameras[cameras.length - 1];
+        kameraTerpilih = pilihKamera(cameras);
 
         scanner = new Html5Qrcode("reader");
 
@@ -121,13 +194,17 @@
           Html5QrcodeSupportedFormats.CODABAR
         ];
 
-        tampilkanPesan("Membuka kamera belakang...", "");
+        tampilkanPesan(
+          "Membuka kamera: " +
+          (kameraTerpilih.label || "Kamera belakang"),
+          ""
+        );
 
         await scanner.start(
-          kamera.id,
+          kameraTerpilih.id,
           {
-            fps: 10,
-            qrbox: { width: 280, height: 130 },
+            fps: 15,
+            qrbox: { width: 280, height: 140 },
             formatsToSupport: formats
           },
           async function(barcode) {
@@ -179,7 +256,16 @@
           function() {}
         );
 
-        tampilkanPesan("Kamera aktif. Arahkan ke barcode.", "success");
+        btnFokus.disabled = false;
+        btnFlash.disabled = false;
+
+        // Meminta autofocus kontinu jika perangkat mendukung
+        await aturAutofocus();
+
+        tampilkanPesan(
+          "Kamera aktif. Arahkan ke barcode.",
+          "success"
+        );
 
       } catch (error) {
         tampilkanPesan(
@@ -188,6 +274,76 @@
           "): " +
           (error.message || error),
           "error"
+        );
+      }
+    }
+
+    async function aturAutofocus() {
+      try {
+        if (!scanner || !scanner.isScanning) return;
+
+        await scanner.applyVideoConstraints({
+          advanced: [
+            { focusMode: "continuous" }
+          ]
+        });
+
+      } catch (error) {
+        // Tidak semua kamera/browser mendukung kontrol fokus.
+      }
+    }
+
+    async function fokusUlang() {
+      try {
+        if (!scanner || !scanner.isScanning) return;
+
+        btnFokus.disabled = true;
+
+        await aturAutofocus();
+
+        tampilkanPesan(
+          "Permintaan fokus ulang dikirim. Tunggu kamera menyesuaikan fokus.",
+          ""
+        );
+
+      } catch (error) {
+        tampilkanPesan(
+          "Fokus ulang tidak didukung perangkat ini. Coba gerakkan HP sedikit.",
+          ""
+        );
+      } finally {
+        btnFokus.disabled = false;
+      }
+    }
+
+    async function toggleFlash() {
+      try {
+        if (!scanner || !scanner.isScanning) return;
+
+        const kondisiBaru = !flashAktif;
+
+        await scanner.applyVideoConstraints({
+          advanced: [
+            { torch: kondisiBaru }
+          ]
+        });
+
+        flashAktif = kondisiBaru;
+
+        btnFlash.textContent =
+          flashAktif ? "Flash ON" : "Flash OFF";
+
+        btnFlash.classList.toggle("active", flashAktif);
+
+        tampilkanPesan(
+          flashAktif ? "Flash aktif." : "Flash mati.",
+          ""
+        );
+
+      } catch (error) {
+        tampilkanPesan(
+          "Flash tidak didukung kamera atau browser ini.",
+          ""
         );
       }
     }
