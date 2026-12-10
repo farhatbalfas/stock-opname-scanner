@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Scanner Stock Opname Provider NFIL</title>
+  <title>Scanner Stock Opname Provider NFI</title>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
@@ -30,7 +30,7 @@
       border-radius: 12px;
     }
 
-    #pesan, #infoKamera {
+    #pesan, #infoKamera, #daftarKamera {
       margin: 12px auto;
       max-width: 500px;
       padding: 13px;
@@ -39,12 +39,13 @@
       line-height: 1.5;
       font-size: 13px;
       overflow-wrap: anywhere;
+      white-space: pre-wrap;
+      text-align: left;
     }
 
-    #infoKamera {
-      background: #1f2937;
-      color: #d1d5db;
-    }
+    #pesan { text-align: center; }
+    #infoKamera { background: #1f2937; }
+    #daftarKamera { background: #273449; }
 
     .error { background: #991b1b !important; }
     .success { background: #166534 !important; }
@@ -144,18 +145,22 @@
   </div>
 
   <div class="info">
+    Daftar Kamera yang Terdeteksi Browser
+  </div>
+
+  <div id="daftarKamera">
+    Menunggu hasil deteksi kamera...
+  </div>
+
+  <div class="info">
     Pastikan barcode terlihat jelas di layar.
-    Untuk kemasan glossy atau plastik bening,
-    ubah sudut HP agar pantulan cahaya tidak menutupi barcode.
   </div>
 
   <script>
 
     let scanner = null;
-
     let sedangScan = false;
     let sedangGantiKamera = false;
-
     let flashAktif = false;
 
     let daftarKamera = [];
@@ -170,6 +175,7 @@
 
     const pesan = document.getElementById("pesan");
     const infoKamera = document.getElementById("infoKamera");
+    const daftarKameraInfo = document.getElementById("daftarKamera");
     const zoomDisplay = document.getElementById("zoomDisplay");
 
     const btnGanti = document.getElementById("btnGanti");
@@ -212,7 +218,6 @@
 
     function resetFlash() {
       flashAktif = false;
-
       btnFlash.textContent = "Flash OFF";
       btnFlash.classList.remove("active");
       btnFlash.disabled = true;
@@ -231,7 +236,62 @@
       zoomDisplay.textContent = "Zoom: tidak tersedia";
     }
 
-    // Membaca kemampuan kamera yang sedang aktif
+    // MEMBACA DAFTAR KAMERA
+    async function perbaruiDaftarKamera() {
+
+      try {
+
+        daftarKamera = await Html5Qrcode.getCameras();
+
+        const settings = scanner.getRunningTrackSettings();
+
+        kameraAktifId = settings.deviceId || null;
+
+        indeksKamera = daftarKamera.findIndex(
+          kamera => kamera.id === kameraAktifId
+        );
+
+        btnGanti.disabled = daftarKamera.length <= 1;
+
+        let hasil =
+          "JUMLAH KAMERA TERDETEKSI: " +
+          daftarKamera.length + "\n\n";
+
+        daftarKamera.forEach((kamera, index) => {
+
+          hasil += (index + 1) + ". " +
+            (kamera.label || "Nama tidak tersedia") + "\n";
+
+          hasil += "ID: " + kamera.id + "\n";
+
+          hasil += kamera.id === kameraAktifId
+            ? "STATUS: KAMERA AKTIF\n\n"
+            : "STATUS: TIDAK AKTIF\n\n";
+
+        });
+
+        if (daftarKamera.length === 0) {
+          hasil += "Tidak ada kamera yang terdeteksi.";
+        }
+
+        daftarKameraInfo.textContent = hasil;
+
+        return daftarKamera.length;
+
+      } catch (error) {
+
+        daftarKamera = [];
+        indeksKamera = -1;
+        btnGanti.disabled = true;
+
+        daftarKameraInfo.textContent =
+          "Gagal membaca daftar kamera: " + error.message;
+
+        return 0;
+      }
+    }
+
+    // MEMBACA KEMAMPUAN KAMERA
     async function bacaKemampuanKamera() {
 
       resetFlash();
@@ -245,12 +305,10 @@
         const settings =
           scanner.getRunningTrackSettings();
 
-        // Memeriksa flash
         if (capabilities.torch === true) {
           btnFlash.disabled = false;
         }
 
-        // Memeriksa kemampuan zoom
         if (capabilities.zoom) {
 
           const z = capabilities.zoom;
@@ -277,30 +335,6 @@
 
             if (zoomTersedia) {
 
-              // Meminta posisi awal 1x jika termasuk rentang yang didukung
-              if (
-                zoomSaatIni !== 1 &&
-                zoomMin <= 1 &&
-                zoomMax >= 1
-              ) {
-
-                try {
-                  await scanner.applyVideoConstraints({
-                    advanced: [{ zoom: 1 }]
-                  });
-
-                  const settingBaru =
-                    scanner.getRunningTrackSettings();
-
-                  if (typeof settingBaru.zoom === "number") {
-                    zoomSaatIni = settingBaru.zoom;
-                  }
-
-                } catch (error) {
-                  // Tetap menggunakan zoom bawaan kamera
-                }
-              }
-
               btnZoomMinus.disabled = false;
               btnZoomPlus.disabled = false;
 
@@ -310,7 +344,7 @@
               infoKamera.textContent =
                 "Rentang zoom: " +
                 zoomMin + "x sampai " + zoomMax + "x" +
-                " | Zoom saat ini: " +
+                "\nZoom saat ini: " +
                 zoomSaatIni.toFixed(2) + "x";
 
             } else {
@@ -328,66 +362,17 @@
         } else {
 
           infoKamera.textContent =
-            "Browser tidak menyediakan kontrol zoom untuk kamera ini.";
+            "Browser tidak menyediakan kontrol zoom kamera.";
         }
 
       } catch (error) {
 
         infoKamera.textContent =
           "Gagal membaca kemampuan kamera: " + error.message;
-
       }
     }
 
-    // Membaca daftar kamera setelah izin kamera diberikan
-    
-async function perbaruiDaftarKamera() {
-  try {
-    daftarKamera = await Html5Qrcode.getCameras();
-
-    const settings = scanner.getRunningTrackSettings();
-
-    kameraAktifId = settings.deviceId || null;
-
-    indeksKamera = daftarKamera.findIndex(
-      kamera => kamera.id === kameraAktifId
-    );
-
-    btnGanti.disabled = daftarKamera.length <= 1;
-
-    // Tampilkan semua kamera yang dikenali Chrome
-    let hasil = "JUMLAH KAMERA TERDETEKSI: " +
-      daftarKamera.length + "\n\n";
-
-    daftarKamera.forEach((kamera, index) => {
-      hasil += (index + 1) + ". " +
-        (kamera.label || "Nama tidak tersedia") + "\n";
-
-      hasil += "ID: " + kamera.id + "\n";
-
-      hasil += kamera.id === kameraAktifId
-        ? "STATUS: KAMERA AKTIF\n\n"
-        : "STATUS: TIDAK AKTIF\n\n";
-    });
-
-    infoKamera.textContent = hasil;
-
-    return daftarKamera.length;
-
-  } catch (error) {
-    infoKamera.textContent =
-      "Gagal membaca daftar kamera: " + error.message;
-
-    daftarKamera = [];
-    indeksKamera = -1;
-    btnGanti.disabled = true;
-
-    return 0;
-  }
-}
-
-
-    // Callback barcode
+    // CALLBACK BARCODE
     async function barcodeTerbaca(barcode) {
 
       if (sedangScan || sedangGantiKamera) return;
@@ -443,7 +428,7 @@ async function perbaruiDaftarKamera() {
       }
     }
 
-    // Membuka kamera awal
+    // MEMBUKA KAMERA AWAL
     async function mulaiScanner() {
 
       try {
@@ -473,12 +458,12 @@ async function perbaruiDaftarKamera() {
 
         await perbaruiDaftarKamera();
 
+        await bacaKemampuanKamera();
+
         tampilkanPesan(
           "Kamera aktif. Arahkan ke barcode.",
           "success"
         );
-
-        await bacaKemampuanKamera();
 
       } catch (error) {
 
@@ -489,10 +474,13 @@ async function perbaruiDaftarKamera() {
           (error.message || error),
           "error"
         );
+
+        daftarKameraInfo.textContent =
+          "Pemeriksaan kamera gagal.";
       }
     }
 
-    // Mengganti kamera berdasarkan device ID
+    // GANTI KAMERA
     async function gantiKamera() {
 
       if (
@@ -527,10 +515,7 @@ async function perbaruiDaftarKamera() {
 
       const kameraBaru = daftarKamera[indeksBaru];
 
-      tampilkanPesan(
-        "Mengganti kamera...",
-        ""
-      );
+      tampilkanPesan("Mengganti kamera...", "");
 
       try {
 
@@ -550,6 +535,7 @@ async function perbaruiDaftarKamera() {
         kameraAktifId = kameraBaru.id;
 
         await bacaKemampuanKamera();
+        await perbaruiDaftarKamera();
 
         tampilkanPesan(
           "Kamera aktif: " +
@@ -577,6 +563,7 @@ async function perbaruiDaftarKamera() {
           kameraAktifId = idLama;
 
           await bacaKemampuanKamera();
+          await perbaruiDaftarKamera();
 
           tampilkanPesan(
             "Kembali ke kamera sebelumnya.",
@@ -594,12 +581,11 @@ async function perbaruiDaftarKamera() {
       } finally {
 
         sedangGantiKamera = false;
-
         btnGanti.disabled = daftarKamera.length <= 1;
       }
     }
 
-    // Mengatur zoom kamera
+    // ZOOM
     async function ubahZoom(arah) {
 
       if (
@@ -627,9 +613,7 @@ async function perbaruiDaftarKamera() {
       try {
 
         await scanner.applyVideoConstraints({
-          advanced: [
-            { zoom: zoomBaru }
-          ]
+          advanced: [{ zoom: zoomBaru }]
         });
 
         const settings =
@@ -647,7 +631,7 @@ async function perbaruiDaftarKamera() {
         infoKamera.textContent =
           "Rentang zoom: " +
           zoomMin + "x sampai " + zoomMax + "x" +
-          " | Zoom saat ini: " +
+          "\nZoom saat ini: " +
           zoomSaatIni.toFixed(2) + "x";
 
       } catch (error) {
@@ -664,7 +648,7 @@ async function perbaruiDaftarKamera() {
       }
     }
 
-    // Flash ON/OFF
+    // FLASH
     async function toggleFlash() {
 
       if (
@@ -680,9 +664,7 @@ async function perbaruiDaftarKamera() {
       try {
 
         await scanner.applyVideoConstraints({
-          advanced: [
-            { torch: kondisiBaru }
-          ]
+          advanced: [{ torch: kondisiBaru }]
         });
 
         flashAktif = kondisiBaru;
@@ -700,6 +682,8 @@ async function perbaruiDaftarKamera() {
           ""
         );
 
+        btnFlash.disabled = false;
+
       } catch (error) {
 
         tampilkanPesan(
@@ -711,7 +695,7 @@ async function perbaruiDaftarKamera() {
       }
     }
 
-    // Menutup scanner
+    // TUTUP SCANNER
     async function tutupScanner() {
 
       try {
