@@ -179,7 +179,7 @@
           throw new Error("Kamera tidak ditemukan.");
         }
 
-        kameraTerpilih = pilihKamera(cameras);
+        kameraTerpilih = null;
 
         scanner = new Html5Qrcode("reader");
 
@@ -200,8 +200,8 @@
           ""
         );
 
-        await scanner.start(
-          kameraTerpilih.id,
+       await scanner.start(
+  { facingMode: { exact: "environment" } },
           {
             fps: 15,
             qrbox: { width: 280, height: 140 },
