@@ -1,1 +1,139 @@
 
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>Login STR Nutrifood</title>
+
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #e8f5e9, #f5fff6);
+    }
+
+    .container {
+      width: 100%;
+      max-width: 380px;
+      padding: 35px 25px;
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 5px 25px rgba(0,0,0,0.08);
+      text-align: center;
+    }
+
+    h2 {
+      color: #16834a;
+      margin: 0 0 10px;
+    }
+
+    p {
+      color: #666;
+      font-size: 14px;
+      line-height: 1.5;
+      margin-bottom: 25px;
+    }
+
+    #googleButton {
+      display: flex;
+      justify-content: center;
+    }
+
+    #status {
+      margin-top: 20px;
+      color: #d32f2f;
+      font-size: 13px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+    <h2>Login Aplikasi STR</h2>
+
+    <p>
+      Silakan login menggunakan akun Google
+      untuk mengakses Form Pembuatan STR.
+    </p>
+
+    <div id="googleButton"></div>
+
+    <div id="status"></div>
+  </div>
+
+  <script>
+    const GOOGLE_CLIENT_ID =
+      "966268303906-ctqr3ivkmpmk86f2cuhbv09k4djtv6gm.apps.googleusercontent.com";
+
+    const URL_APPS_SCRIPT =
+      "https://script.google.com/macros/s/AKfycbxNE8Jio4xpXTS9l6Fn3oKfzSda1pJHMSgerOiDtZhOGRohoCKuM8OM-oRSF6zrlPtO/exec";
+
+    function initGoogleLogin() {
+      google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: handleCredentialResponse
+      });
+
+      google.accounts.id.renderButton(
+        document.getElementById("googleButton"),
+        {
+          theme: "outline",
+          size: "large",
+          shape: "rectangular",
+          text: "signin_with",
+          width: 280
+        }
+      );
+    }
+
+    function handleCredentialResponse(response) {
+      if (!response || !response.credential) {
+        document.getElementById("status").textContent =
+          "Login gagal. Silakan coba kembali.";
+        return;
+      }
+
+      document.getElementById("status").textContent =
+        "Login berhasil. Menghubungkan ke aplikasi STR...";
+
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = URL_APPS_SCRIPT;
+      form.style.display = "none";
+
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = "id_token";
+      input.value = response.credential;
+
+      form.appendChild(input);
+      document.body.appendChild(form);
+      form.submit();
+    }
+
+    window.onload = function() {
+      if (window.google && google.accounts) {
+        initGoogleLogin();
+      } else {
+        document.getElementById("status").textContent =
+          "Gagal memuat Google Login. Silakan refresh halaman.";
+      }
+    };
+  </script>
+
+</body>
+</html>
